@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicativo de Flashcards - COBIT 2019</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Cyan (bg-neutral-100, text-neutral-800, accent-cyan-600) -->
+    <!-- Application Structure Plan: SPA focada em estudar flashcards. Um visualizador de card centralizado com controles (Anterior/Próximo/Embaralhar) abaixo. O clique no card o vira. Esta estrutura é intuitiva. -->
+    <!-- Visualization & Content Choices: 
+         - Info: Dados de Pergunta/Resposta (COBIT 2019). 
+         - Goal: Memorizar/Estudar. 
+         - Viz/Presentation: Aplicativo de Flashcard Interativo (HTML/CSS/JS). 
+         - Interaction: 1) Clique no card para "virar". 2) Clique nos botões "Anterior"/"Próximo". 3) Clique em "Embaralhar".
+         - Justification: Imita a funcionalidade de um componente de aprendizado real.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f5f5f5; /* bg-neutral-100 */
+            color: #262626; /* text-neutral-800 */
+        }
+        
+        .flashcard-container {
+            perspective: 1000px;
+            width: 100%;
+            max-width: 600px;
+            height: 350px;
+        }
+
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border-radius: 0.5rem; /* rounded-lg */
+        }
+
+        .flashcard-container.is-flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flashcard-front,
+        .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem; /* p-6 */
+            text-align: center;
+            border-radius: 0.5rem; /* rounded-lg */
+            overflow-y: auto;
+        }
+
+        .flashcard-front {
+            background-color: #ffffff; /* bg-white */
+            color: #0e7490; /* text-cyan-700 */
+        }
+
+        .flashcard-back {
+            background-color: #ecfeff; /* bg-cyan-50 */
+            color: #262626; /* text-neutral-800 */
+            transform: rotateY(180deg);
+        }
+        
+        .nav-button {
+            background-color: #0891b2; /* bg-cyan-600 */
+            color: white;
+            padding: 0.5rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: background-color 0.3s ease;
+        }
+        
+        .nav-button:hover {
+            background-color: #0e7490; /* bg-cyan-700 */
+        }
+        
+        .nav-button:disabled {
+            background-color: #a5f3fc; /* bg-cyan-200 */
+            color: #0891b2;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-3xl flex flex-col items-center">
+        <h1 class="text-3xl font-bold text-cyan-700 mb-2">Flashcards COBIT 2019</h1>
+        <p class="text-neutral-600 mb-6">Clique no card para virar e ver a resposta.</p>
+
+        <div id="flashcard-container" class="flashcard-container cursor-pointer mb-6">
+            <div id="flashcard-inner" class="flashcard-inner">
+                <div class="flashcard-front">
+                    <p id="card-front-text" class="text-2xl font-semibold"></p>
+                </div>
+                <div class="flashcard-back">
+                    <p id="card-back-text" class="text-lg"></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between w-full max-w-xl mb-4">
+            <button id="prev-button" class="nav-button">Anterior</button>
+            <span id="progress-text" class="text-neutral-700 font-medium">1 / 200</span>
+            <button id="next-button" class="nav-button">Próximo</button>
+        </div>
+
+        <div class="text-center">
+            <button id="shuffle-button" class="text-cyan-700 hover:text-cyan-900 font-medium px-4 py-2 rounded-lg hover:bg-cyan-100 transition-colors">
+                Embaralhar Baralho
+            </button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- INÍCIO DOS DADOS COBIT 2019 (200 CARDS - FORMATO SIMPLES) ---
+            const flashcardData = [
+                // 1. Conceitos Fundamentais (20 cards)
+                { "front": "Qual o significado original da sigla COBIT?", "back": "Control Objectives for Information and Related Technologies (Objetivos de Controle para Informação e Tecnologias Relacionadas)." },
+                { "front": "Qual organização mantém o framework COBIT?", "back": "A ISACA (Information Systems Audit and Control Association)." },
+                { "front": "Qual o foco principal do COBIT 2019?", "back": "A governança e gestão de Informação e Tecnologia (I&T) em toda a organização para a criação de valor." },
+                { "front": "Qual a diferença fundamental entre Governança e Gestão no COBIT?", "back": "Governança define a direção (Avaliar, Dirigir, Monitorar - EDM), enquanto Gestão executa essa direção (Planejar, Construir, Executar, Monitorar - APO, BAI, DSS, MEA)." },
+                { "front": "O que o termo 'I&T' (Informação e Tecnologia) representa no COBIT 2019?", "back": "Abrange toda a informação e tecnologia que a organização utiliza, indo além da tradicional 'TI' (limitada ao departamento)." },
+                { "front": "Qual o objetivo final da Governança de I&T segundo o COBIT?", "back": "A criação de valor para as partes interessadas." },
+                { "front": "Como o COBIT define 'Criação de Valor'?", "back": "O equilíbrio ideal entre a realização de benefícios, a otimização de riscos e a otimização de recursos." },
+                { "front": "O que são 'Partes Interessadas' (Stakeholders)?", "back": "Qualquer pessoa ou entidade que tenha interesse, papel, ou reivindicação sobre a organização e seus resultados (ex: clientes, acionistas, reguladores, funcionários)." },
+                { "front": "O COBIT 2019 é um framework prescritivo (rígido)?", "back": "Não. Ele é um framework 'aberto e flexível' que deve ser adaptado às necessidades da organização usando os Fatores de Desenho." },
+                { "front": "O que é 'Governança Corporativa'?", "back": "O sistema pelo qual as organizações são dirigidas e controladas. O COBIT alinha a governança de I&T a ela." },
+                { "front": "Qual o papel do 'Domínio' de Governança (EDM)?", "back": "Avaliar, Dirigir e Monitorar. É de responsabilidade do corpo diretivo (ex: Conselho de Administração)." },
+                { "front": "Qual o papel dos 'Domínios' de Gestão (APO, BAI, DSS, MEA)?", "back": "Planejar, Construir, Executar e Monitorar as atividades de I&T para atingir os objetivos definidos pela governança." },
+                { "front": "O COBIT substitui outros frameworks como ITIL ou PMBOK?", "back": "Não. O COBIT atua como um 'framework guarda-chuva', integrando e alinhando outros padrões e boas práticas." },
+                { "front": "O que é o 'COBIT Core Model' (Modelo Central)?", "back": "O conjunto dos 40 objetivos de governança e gestão e seus componentes associados, que formam a base do framework." },
+                { "front": "Qual o público-alvo principal do COBIT 2019?", "back": "Gestores de negócio, executivos (C-level), auditores de TI, consultores e profissionais de governança, risco e conformidade." },
+                { "front": "O que é 'Apetite a Risco'?", "back": "O nível de risco que a organização está disposta a aceitar em busca de seus objetivos." },
+                { "front": "O que é 'Otimização de Recursos'?", "back": "Garantir que os recursos (pessoas, tecnologia, informação) sejam alocados e utilizados da maneira mais eficiente e eficaz." },
+                { "front": "O que é 'Realização de Benefícios'?", "back": "Garantir que os investimentos em I&T realmente entreguem o valor e os benefícios esperados para o negócio." },
+                { "front": "O que significa dizer que o COBIT 2019 é 'de ponta a ponta'?", "back": "Significa que ele integra a governança de I&T com a governança corporativa, cobrindo toda a organização." },
+                { "front": "O que é o 'Heart of COBIT' (Coração do COBIT)?", "back": "O Modelo Central (Core Model) com seus 40 objetivos de governança e gestão." },
+
+                // 2. Princípios (15 cards)
+                { "front": "Quantos princípios possui um Sistema de Governança no COBIT 2019?", "back": "Seis princípios." },
+                { "front": "Princípio do Sistema 1", "back": "Fornecer Valor às Partes Interessadas." },
+                { "front": "Princípio do Sistema 2", "back": "Abordagem Holística." },
+                { "front": "Princípio do Sistema 3", "back": "Sistema de Governança Dinâmico." },
+                { "front": "Princípio do Sistema 4", "back": "Distinção entre Governança e Gestão." },
+                { "front": "Princípio do Sistema 5", "back": "Adaptado às Necessidades da Empresa (usando Fatores de Desenho)." },
+                { "front": "Princípio do Sistema 6", "back": "Sistema de Governança de Ponta a Ponta (integrado)." },
+                { "front": "Qual princípio enfatiza o uso dos 7 Componentes?", "back": "O Princípio 2: Abordagem Holística." },
+                { "front": "Qual princípio enfatiza o uso dos Fatores de Desenho?", "back": "O Princípio 5: Adaptado às Necessidades da Empresa." },
+                { "front": "Qual princípio enfatiza a separação entre EDM e os outros domínios?", "back": "O Princípio 4: Distinção entre Governança e Gestão." },
+                { "front": "Quantos princípios possui um Framework de Governança no COBIT 2019?", "back": "Três princípios." },
+                { "front": "Princípio do Framework 1", "back": "Baseado em um Modelo Conceitual." },
+                { "front": "Princípio do Framework 2", "back": "Aberto e Flexível." },
+                { "front": "Princípio do Framework 3", "back": "Alinhado aos Principais Padrões." },
+                { "front": "O que significa o princípio do framework 'Aberto e Flexível'?", "back": "Permite que o COBIT seja facilmente integrado com outros padrões, como ITIL, ISO 27001, PMBOK, etc." },
+
+                // 3. Componentes do Sistema de Governança (20 cards)
+                { "front": "Quantos componentes formam um sistema de governança (Abordagem Holística)?", "back": "Sete componentes." },
+                { "front": "Componente 1: Processos", "back": "Conjunto organizado de práticas e atividades para atingir objetivos (Ex: Gerenciar Incidentes)." },
+                { "front": "Componente 2: Estruturas Organizacionais", "back": "As entidades e comitês responsáveis pela tomada de decisão (Ex: Comitê de Direção de TI)." },
+                { "front": "Componente 3: Princípios, Políticas e Modelos", "back": "Veículos para traduzir o comportamento desejado em orientação prática (Ex: Política de Segurança)." },
+                { "front": "Componente 4: Informação", "back": "Refere-se a toda a informação utilizada e produzida pela organização." },
+                { "front": "Componente 5: Cultura, Ética e Comportamento", "back": "O comportamento individual e coletivo que influencia a eficácia da governança." },
+                { "front": "Componente 6: Pessoas, Habilidades e Competências", "back": "Refere-se ao conhecimento e experiência necessários para executar os processos." },
+                { "front": "Componente 7: Serviços, Infraestrutura e Aplicações", "back": "Os ativos tecnológicos e serviços que suportam o sistema de governança." },
+                { "front": "Os 40 objetivos de governança/gestão são parte de qual componente?", "back": "Componente 1: Processos." },
+                { "front": "O que é uma Matriz RACI (ou RASCI)?", "back": "Uma ferramenta do componente 'Estruturas Organizacionais' para definir papéis e responsabilidades." },
+                { "front": "O que significa o 'A' na matriz RACI?", "back": "Accountable (Responsável por prestar contas) - Quem é o 'dono' da atividade." },
+                { "front": "O que significa o 'R' na matriz RACI?", "back": "Responsible (Responsável por executar) - Quem 'faz' o trabalho." },
+                { "front": "O que significa o 'C' na matriz RACI?", "back": "Consulted (Consultado) - Quem deve ser consultado antes da ação." },
+                { "front": "O que significa o 'I' na matriz RACI?", "back": "Informed (Informado) - Quem deve ser informado após a ação." },
+                { "front": "Qual componente foca na 'Propriedade da Informação' (Data Owner)?", "back": "Componente 4: Informação." },
+                { "front": "Qual componente foca em 'Planos de Treinamento e Certificação'?", "back": "Componente 6: Pessoas, Habilidades e Competências." },
+                { "front": "Qual componente foca na 'Criação de Comitês'?", "back": "Componente 2: Estruturas Organizacionais." },
+                { "front": "Qual componente foca em 'KPIs' (Métricas) e 'Atividades'?", "back": "Componente 1: Processos." },
+                { "front": "Qual componente foca no 'Comportamento desejado'?", "back": "Componente 5: Cultura, Ética e Comportamento." },
+                { "front": "Uma 'Política de Segurança' é um exemplo de qual componente?", "back": "Componente 3: Princípios, Políticas e Modelos." },
+
+                // 4. Metas em Cascata (30 cards)
+                { "front": "Qual o propósito das Metas em Cascata?", "back": "Traduzir as necessidades das partes interessadas em metas corporativas, depois em metas de alinhamento e, finalmente, em objetivos de governança/gestão." },
+                { "front": "Quantos níveis tem a Cascata de Metas?", "back": "Quatro níveis." },
+                { "front": "Nível 1 da Cascata de Metas", "back": "Necessidades das Partes Interessadas (Stakeholder Needs)." },
+                { "front": "Nível 2 da Cascata de Metas (Sigla e Nome)", "back": "EGs (Enterprise Goals - Metas Corporativas)." },
+                { "front": "Quantas Metas Corporativas (EGs) existem?", "back": "13 Metas Corporativas." },
+                { "front": "Nível 3 da Cascata de Metas (Sigla e Nome)", "back": "AGs (Alignment Goals - Metas de Alinhamento)." },
+                { "front": "Quantas Metas de Alinhamento (AGs) existem?", "back": "13 Metas de Alinhamento." },
+                { "front": "Nível 4 da Cascata de Metas", "back": "Objetivos de Governança e Gestão (os 40 objetivos)." },
+                { "front": "Para que serve a relação entre Metas Corporativas (EGs) e Metas de Alinhamento (AGs)?", "back": "Para mostrar como as metas de I&T (AGs) suportam as metas de negócio (EGs)." },
+                { "front": "Meta Corporativa EG01", "back": "Portfólio de produtos e serviços competitivos." },
+                { "front": "Meta Corporativa EG02", "back": "Gerenciamento de riscos de negócio." },
+                { "front": "Meta Corporativa EG03", "back": "Conformidade com leis e regulamentações externas." },
+                { "front": "Meta Corporativa EG04", "back": "Qualidade da informação financeira." },
+                { "front": "Meta Corporativa EG05", "back": "Cultura de serviço orientada ao cliente." },
+                { "front": "Meta Corporativa EG06", "back": "Continuidade e disponibilidade dos serviços de negócio." },
+                { "front": "Meta Corporativa EG07", "back": "Qualidade da informação de gestão." },
+                { "front": "Meta Corporativa EG08", "back": "Otimização de custos de processos internos de negócio." },
+                { "front": "Meta Corporativa EG09", "back": "Otimização da funcionalidade de processos internos de negócio." },
+                { "front": "Meta Corporativa EG10", "back": "Habilidades, motivação e produtividade da equipe." },
+                { "front": "Meta Corporativa EG11", "back": "Conformidade com políticas internas." },
+                { "front": "Meta Corporativa EG12", "back": "Programas de transformação digital gerenciados." },
+                { "front": "Meta Corporativa EG13", "back": "Inovação de produtos e negócios." },
+                { "front": "Meta de Alinhamento AG01", "back": "Conformidade de I&T com leis e regulamentações externas." },
+                { "front": "Meta de Alinhamento AG02", "back": "Gerenciamento de riscos de I&T." },
+                { "front": "Meta de Alinhamento AG03", "back": "Benefícios realizados a partir de investimentos em I&T." },
+                { "front": "Meta de Alinhamento AG04", "back": "Qualidade da informação de tecnologia." },
+                { "front": "Meta de Alinhamento AG05", "back": "Entrega de serviços de I&T de acordo com os requisitos de negócio." },
+                { "front": "Meta de Alinhamento AG06", "back": "Agilidade para transformar requisitos de negócio em soluções." },
+                { "front": "Meta de Alinhamento AG07", "back": "Segurança da informação, infraestrutura de processamento e aplicações." },
+
+                // 5. Visão Geral dos 40 Objetivos (5 cards)
+                { "front": "Quantos objetivos de governança e gestão o COBIT 2019 define?", "back": "40 objetivos no total." },
+                { "front": "Qual domínio contém os objetivos de Governança?", "back": "O domínio EDM (Avaliar, Dirigir e Monitorar)." },
+                { "front": "Quantos objetivos de Governança (EDM) existem?", "back": "5 objetivos (EDM01 a EDM05)." },
+                { "front": "Quais são os 4 domínios de Gestão?", "back": "APO, BAI, DSS e MEA." },
+                { "front": "Quantos objetivos de Gestão existem?", "back": "35 objetivos (divididos entre APO, BAI, DSS, MEA)." },
+                
+                // 6. Domínio EDM (15 cards)
+                { "front": "Domínio EDM: Nome Completo", "back": "Avaliar, Dirigir e Monitorar (Evaluate, Direct and Monitor)." },
+                { "front": "EDM01: Nome do Objetivo", "back": "Garantir o Estabelecimento e a Manutenção do Framework de Governança." },
+                { "front": "EDM01: Propósito", "back": "Assegurar que uma abordagem consistente seja adotada para a governança de I&T." },
+                { "front": "EDM02: Nome do Objetivo", "back": "Garantir a Realização de Benefícios." },
+                { "front": "EDM02: Propósito", "back": "Assegurar que o valor esperado dos investimentos em I&T seja obtido (gerenciamento de portfólio de valor)." },
+                { "front": "EDM03: Nome do Objetivo", "back": "Garantir a Otimização de Riscos." },
+                { "front": "EDM03: Propósito", "back": "Assegurar que os riscos de I&T não excedam o apetite a risco da organização." },
+                { "front": "EDM04: Nome do Objetivo", "back": "Garantir a Otimização de Recursos." },
+                { "front": "EDM04: Propósito", "back": "Assegurar que os recursos (humanos, tecnológicos, etc.) estejam disponíveis e sejam utilizados da melhor forma." },
+                { "front": "EDM05: Nome do Objetivo", "back": "Garantir o Engajamento das Partes Interessadas." },
+                { "front": "EDM05: Propósito", "back": "Assegurar que a comunicação e o engajamento com stakeholders internos e externos sejam eficazes." },
+                { "front": "Quem é o principal responsável pelo domínio EDM?", "back": "O corpo diretivo (ex: Conselho de Administração, Presidência)." },
+                { "front": "Prática EDM03.01", "back": "Avaliar o gerenciamento de riscos (e estabelecer o apetite a risco)." },
+                { "front": "Prática EDM02.02", "back": "Direcionar o gerenciamento do portfólio de valor." },
+                { "front": "Prática EDM04.01", "back": "Avaliar o gerenciamento de recursos e direcionar a alocação de recursos." },
+
+                // 7. Domínio APO (40 cards)
+                { "front": "Domínio APO: Nome Completo", "back": "Alinhar, Planejar e Organizar (Align, Plan and Organize)." },
+                { "front": "Domínio APO: Propósito Geral", "back": "Cobre o planejamento estratégico, definição da arquitetura, gestão de portfólio, orçamento, riscos, segurança e qualidade." },
+                { "front": "APO01: Nome", "back": "Gerenciar o Framework de Gestão de I&T." },
+                { "front": "APO01: Propósito", "back": "Implementar e manter o sistema de gestão (processos, estruturas, etc.) para I&T." },
+                { "front": "APO02: Nome", "back": "Gerenciar a Estratégia." },
+                { "front": "APO02: Propósito", "back": "Alinhar a estratégia de I&T com a estratégia de negócio." },
+                { "front": "APO03: Nome", "back": "Gerenciar a Arquitetura Corporativa." },
+                { "front": "APO03: Propósito", "back": "Definir e manter as arquiteturas de negócio, informação, dados, aplicações e tecnologia." },
+                { "front": "APO04: Nome", "back": "Gerenciar a Inovação." },
+                { "front": "APO04: Propósito", "back": "Identificar e implementar oportunidades de inovação tecnológica para o negócio." },
+                { "front": "APO05: Nome", "back": "Gerenciar o Portfólio." },
+                { "front": "APO05: Propósito", "back": "Gerenciar o portfólio de programas, projetos e serviços de I&T para otimizar o valor." },
+                { "front": "APO06: Nome", "back": "Gerenciar Orçamento e Custos." },
+                { "front": "APO06: Propósito", "back": "Controlar os custos e o orçamento de I&T, garantindo transparência financeira." },
+                { "front": "APO07: Nome", "back": "Gerenciar Recursos Humanos." },
+                { "front": "APO07: Propósito", "back": "Recrutar, desenvolver e reter pessoal qualificado para as funções de I&T." },
+                { "front": "APO08: Nome", "back": "Gerenciar Relacionamentos." },
+                { "front": "APO08: Propósito", "back": "Gerenciar o relacionamento entre as áreas de negócio e a I&T (papel de BRM - Business Relationship Manager)." },
+                { "front": "APO09: Nome", "back": "Gerenciar Acordos de Serviço (SLAs)." },
+                { "front": "APO09: Propósito", "back": "Definir, negociar e monitorar os níveis de serviço (SLAs) com as áreas de negócio." },
+                { "front": "APO10: Nome", "back": "Gerenciar Fornecedores." },
+                { "front": "APO10: Propósito", "back": "Gerenciar contratos e relacionamentos com fornecedores de tecnologia e serviços." },
+                { "front": "APO11: Nome", "back": "Gerenciar a Qualidade." },
+                { "front": "APO11: Propósito", "back": "Definir e gerenciar um Sistema de Gestão da Qualidade (SGQ) para os serviços de I&T." },
+                { "front": "APO12: Nome", "back": "Gerenciar Riscos." },
+                { "front": "APO12: Propósito", "back": "Identificar, avaliar e mitigar os riscos relacionados à I&T (manter um registro de riscos)." },
+                { "front": "APO13: Nome", "back": "Gerenciar a Segurança." },
+                { "front": "APO13: Propósito", "back": "Definir e gerenciar um Sistema de Gestão de Segurança da Informação (SGSI)." },
+                { "front": "APO14: Nome", "back": "Gerenciar Dados." },
+                { "front": "APO14: Propósito", "back": "Garantir a qualidade, disponibilidade e governança dos dados corporativos." },
+                { "front": "Qual objetivo do APO se alinha ao TOGAF?", "back": "APO03: Gerenciar a Arquitetura Corporativa." },
+                { "front": "Qual objetivo do APO gerencia o 'Plano Estratégico de TI' (PETI)?", "back": "APO02: Gerenciar a Estratégia." },
+                { "front": "Qual objetivo do APO define o 'Dono do Dado' (Data Owner)?", "back": "APO14: Gerenciar Dados." },
+                { "front": "Qual objetivo do APO se alinha à ISO 27001?", "back": "APO13: Gerenciar a Segurança." },
+                { "front": "Qual objetivo do APO se alinha à ISO 31000?", "back": "APO12: Gerenciar Riscos." },
+                { "front": "Qual objetivo do APO define os SLAs, OLAs e UCs?", "back": "APO09: Gerenciar Acordos de Serviço (SLAs)." },
+                { "front": "Qual objetivo do APO avalia as habilidades e competências da equipe?", "back": "APO07: Gerenciar Recursos Humanos." },
+
+                // 8. Domínio BAI (33 cards)
+                { "front": "Domínio BAI: Nome Completo", "back": "Construir, Adquirir e Implementar (Build, Acquire and Implement)." },
+                { "front": "Domínio BAI: Propósito Geral", "back": "Cobre a gestão de programas e projetos, definição de requisitos, construção de soluções, mudanças e gerenciamento de ativos." },
+                { "front": "BAI01: Nome", "back": "Gerenciar Programas." },
+                { "front": "BAI01: Propósito", "back": "Gerenciar programas (conjuntos de projetos) para realizar benefícios estratégicos." },
+                { "front": "BAI02: Nome", "back": "Gerenciar a Definição de Requisitos." },
+                { "front": "BAI02: Propósito", "back": "Levantar, analisar e validar os requisitos de negócio (funcionais e não-funcionais) para novas soluções." },
+                { "front": "BAI03: Nome", "back": "Gerenciar a Identificação e Construção de Soluções." },
+                { "front": "BAI03: Propósito", "back": "Projetar, desenvolver (ou adquirir) e testar soluções de I&T alinhadas aos requisitos." },
+                { "front": "BAI04: Nome", "back": "Gerenciar a Disponibilidade e Capacidade." },
+                { "front": "BAI04: Propósito", "back": "Garantir que os serviços de I&T atendam aos requisitos de disponibilidade e capacidade atuais e futuros." },
+                { "front": "BAI05: Nome", "back": "Gerenciar Mudanças Organizacionais." },
+                { "front": "BAI05: Propósito", "back": "Preparar a organização (cultura, processos, pessoas) para a adoção de novas soluções de I&T (lado humano da mudança)." },
+                { "front": "BAI06: Nome", "back": "Gerenciar Mudanças de TI." },
+                { "front": "BAI06: Propósito", "back": "Controlar todas as mudanças no ambiente de I&T (hardware, software, etc.) para minimizar impactos." },
+                { "front": "BAI07: Nome", "back": "Gerenciar a Aceitação e Transição de Mudanças." },
+                { "front": "BAI07: Propósito", "back": "Testar formalmente (aceitação) e implantar (transição) novas soluções no ambiente de produção." },
+                { "front": "BAI08: Nome", "back": "Gerenciar o Conhecimento." },
+                { "front": "BAI08: Propósito", "back": "Manter uma base de conhecimento atualizada para suportar as operações e decisões de I&T." },
+                { "front": "BAI09: Nome", "back": "Gerenciar Ativos." },
+                { "front": "BAI09: Propósito", "back": "Gerenciar o ciclo de vida dos ativos de I&T (hardware e software), incluindo o gerenciamento de licenças (SAM)." },
+                { "front": "BAI10: Nome", "back": "Gerenciar a Configuração." },
+                { "front": "BAI10: Propósito", "back": "Manter um repositório (CMDB) com informações precisas sobre os Itens de Configuração (ICs) e seus relacionamentos." },
+                { "front": "BAI11: Nome", "back": "Gerenciar Projetos." },
+                { "front": "BAI11: Propósito", "back": "Planejar, executar e controlar projetos de I&T, garantindo a entrega dentro do escopo, prazo e custo." },
+                { "front": "Diferença: BAI01 (Programas) vs BAI11 (Projetos)", "back": "Programa (BAI01) é um conjunto de projetos gerenciados de forma coordenada para um objetivo estratégico. Projeto (BAI11) tem início, meio e fim definidos." },
+                { "front": "O que é um 'CMDB' (Banco de Dados de Gerenciamento de Configuração)?", "back": "Principal artefato do BAI10, é um banco de dados com os Itens de Configuração (ICs) e seus relacionamentos." },
+                { "front": "O que é um 'IC' (Item de Configuração)?", "back": "Qualquer componente que precise ser gerenciado para entregar um serviço (ex: servidor, software, SLA, documentação)." },
+                { "front": "Qual objetivo do BAI gerencia o 'CAB' (Change Advisory Board)?", "back": "BAI06: Gerenciar Mudanças de TI." },
+                { "front": "Qual objetivo do BAI foca no 'lado humano' da mudança?", "back": "BAI05: Gerenciar Mudanças Organizacionais." },
+                { "front": "Qual objetivo do BAI se alinha ao PMBOK ou PRINCE2?", "back": "BAI11: Gerenciar Projetos." },
+                { "front": "Qual objetivo do BAI realiza o 'Teste de Aceitação do Usuário' (UAT)?", "back": "BAI07: Gerenciar a Aceitação e Transição de Mudanças." },
+                { "front": "Diferença: BAI09 (Ativos) vs BAI10 (Configuração)", "back": "Ativos (BAI09) foca no ciclo de vida e valor financeiro. Configuração (BAI10) foca nos relacionamentos técnicos entre os componentes (ICs)." },
+
+                // 9. Domínio DSS (18 cards)
+                { "front": "Domínio DSS: Nome Completo", "back": "Entregar, Prestar Serviço e Suportar (Deliver, Service and Support)." },
+                { "front": "Domínio DSS: Propósito Geral", "back": "Cobre a operação diária dos serviços de I&T, incluindo incidentes, problemas, continuidade e segurança operacional." },
+                { "front": "DSS01: Nome", "back": "Gerenciar Operações." },
+                { "front": "DSS01: Propósito", "back": "Executar as atividades operacionais diárias (ex: backups, monitoramento de infraestrutura, rotinas de batch)." },
+                { "front": "DSS02: Nome", "back": "Gerenciar Requisições de Serviço e Incidentes." },
+                { "front": "DSS02: Propósito", "back": "Restaurar o serviço normal o mais rápido possível (incidentes) e atender às solicitações de serviço dos usuários." },
+                { "front": "DSS03: Nome", "back": "Gerenciar Problemas." },
+                { "front": "DSS03: Propósito", "back": "Identificar a causa raiz dos incidentes para prevenir sua recorrência." },
+                { "front": "DSS04: Nome", "back": "Gerenciar a Continuidade." },
+                { "front": "DSS04: Propósito", "back": "Garantir que os serviços de I&T possam ser recuperados e continuados em caso de desastre (Plano de Continuidade de Negócios / TI)." },
+                { "front": "DSS05: Nome", "back": "Gerenciar Serviços de Segurança." },
+                { "front": "DSS05: Propósito", "back": "Proteger a informação contra acesso não autorizado, uso indevido ou roubo (operações de segurança)." },
+                { "front": "DSS06: Nome", "back": "Gerenciar Controles de Processos de Negócio." },
+                { "front": "DSS06: Propósito", "back": "Assegurar que os controles (muitas vezes automatizados) embutidos nos processos de negócio estejam funcionando corretamente." },
+                { "front": "Qual objetivo do DSS é o 'Service Desk' (Central de Serviços)?", "back": "DSS02: Gerenciar Requisições de Serviço e Incidentes." },
+                { "front": "Diferença: Incidente (DSS02) vs. Problema (DSS03)", "back": "Incidente (DSS02) é a interrupção (foco na restauração rápida). Problema (DSS03) é a causa raiz desconhecida de um ou mais incidentes (foco na investigação)." },
+                { "front": "Qual objetivo do DSS realiza a 'Análise de Impacto no Negócio' (BIA)?", "back": "DSS04: Gerenciar a Continuidade." },
+                { "front": "Qual objetivo do DSS gerencia antivírus, firewalls e patches de segurança?", "back": "DSS05: Gerenciar Serviços de Segurança." },
+                
+                // 10. Domínio MEA (12 cards)
+                { "front": "Domínio MEA: Nome Completo", "back": "Monitorar, Avaliar e Aferir (Monitor, Evaluate and Assess)." },
+                { "front": "Domínio MEA: Propósito Geral", "back": "Cobre o monitoramento do desempenho, avaliação do controle interno, conformidade externa e auditoria (garantia)." },
+                { "front": "MEA01: Nome", "back": "Gerenciar o Monitoramento do Desempenho e Conformidade." },
+                { "front": "MEA01: Propósito", "back": "Coletar e analisar métricas (KPIs) de desempenho e conformidade de I&T em relação aos objetivos." },
+                { "front": "MEA02: Nome", "back": "Gerenciar o Sistema de Controle Interno." },
+                { "front": "MEA02: Propósito", "back": "Avaliar a eficácia dos controles internos de I&T (muitas vezes alinhado ao COSO)." },
+                { "front": "MEA03: Nome", "back": "Gerenciar a Conformidade com Requisitos Externos." },
+                { "front": "MEA03: Propósito", "back": "Garantir que a organização esteja em conformidade com leis, regulamentações e contratos externos." },
+                { "front": "MEA04: Nome", "back": "Gerenciar a Garantia (Assurance)." },
+                { "front": "MEA04: Propósito", "back": "Planejar e executar auditorias (internas ou externas) para fornecer garantia independente sobre os controles de I&T." },
+                { "front": "Qual objetivo do MEA está relacionado à Auditoria de TI?", "back": "MEA04: Gerenciar a Garantia (Assurance)." },
+                { "front": "Qual objetivo do MEA verifica a conformidade com a LGPD, SOX ou PCI?", "back": "MEA03: Gerenciar a Conformidade com Requisitos Externos." },
+
+                // 11. Fatores de Desenho (15 cards)
+                { "front": "O que são 'Fatores de Desenho' (Design Factors)?", "back": "Fatores que influenciam o desenho do sistema de governança, tornando-o adaptado (Princípio de Sistema 5)." },
+                { "front": "Quantas categorias de Fatores de Desenho existem?", "back": "11 categorias." },
+                { "front": "Fator de Desenho 1: Estratégia Corporativa", "back": "Qual é a estratégia da empresa (Crescimento, Inovação, Estabilidade de Custo)?" },
+                { "front": "Fator de Desenho 2: Metas Corporativas", "back": "Quais EGs (Metas Corporativas) são mais importantes? (Usa a Cascata de Metas)." },
+                { "front": "Fator de Desenho 3: Perfil de Risco", "back": "Qual é o apetite a risco da empresa e quais são os principais riscos de I&T?" },
+                { "front": "Fator de Desenho 4: Questões de I&T", "back": "Quais são os problemas atuais relacionados à I&T (ex: 'TI não entrega valor', 'Custos altos')?" },
+                { "front": "Fator de Desenho 5: Cenário de Ameaças", "back": "A empresa está em um ambiente de alta ou baixa ameaça cibernética?" },
+                { "front": "Fator de Desenho 6: Requisitos de Conformidade", "back": "A empresa está sujeita a muitas (alta) ou poucas (baixa) regulamentações externas?" },
+                { "front": "Fator de Desenho 7: Papel da I&T", "back": "A I&T é 'Suporte', 'Fábrica', 'Estratégica' ou 'Crítica' para o negócio?" },
+                { "front": "Fator de Desenho 8: Modelo de Sourcing de I&T", "back": "A empresa usa 'Outsourcing' (terceirização), 'Cloud', 'Insourcing' (interno)?" },
+                { "front": "Fator de Desenho 9: Métodos de Implementação de I&T", "back": "A empresa usa 'Ágil', 'DevOps', 'Tradicional' (Cascata)?" },
+                { "front": "Fator de Desenho 10: Estratégia de Adoção de Tecnologia", "back": "A empresa é 'First Mover' (adota primeiro) ou 'Follower' (espera a tecnologia amadurecer)?" },
+                { "front": "Fator de Desenho 11: Tamanho da Empresa", "back": "A empresa é 'Grande' ou 'Pequena/Média'?" },
+                { "front": "Para que serve a 'Adaptação' (Tailoring)?", "back": "É o processo de usar os Fatores de Desenho para decidir quais objetivos (e componentes) são mais importantes e devem ser priorizados." },
+                { "front": "Um banco (alta regulação) e uma startup (alta inovação) devem ter o mesmo sistema de governança?", "back": "Não. Eles devem usar os Fatores de Desenho (ex: Requisitos de Conformidade vs. Estratégia Corporativa) para adaptar o COBIT." }
+            ];
+            // --- FIM DOS DADOS COBIT 2019 ---
+
+
+            let currentCardIndex = 0;
+            let isFlipped = false;
+
+            const cardContainer = document.getElementById('flashcard-container');
+            const cardFrontText = document.getElementById('card-front-text');
+            const cardBackText = document.getElementById('card-back-text');
+            const prevButton = document.getElementById('prev-button');
+            const nextButton = document.getElementById('next-button');
+            const progressText = document.getElementById('progress-text');
+            const shuffleButton = document.getElementById('shuffle-button');
+
+            function shuffleCards() {
+                for (let i = flashcardData.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [flashcardData[i], flashcardData[j]] = [flashcardData[j], flashcardData[i]];
+                }
+                currentCardIndex = 0;
+                isFlipped = false;
+                showCard(currentCardIndex);
+            }
+
+            function showCard(index) {
+                const card = flashcardData[index];
+                
+                // --- AJUSTE FEITO ---
+                // Agora lê 'card.front' e 'card.back' diretamente, conforme o formato simples solicitado.
+                cardFrontText.textContent = card.front;
+                cardBackText.textContent = card.back;
+                
+                progressText.textContent = `${index + 1} / ${flashcardData.length}`;
+                
+                prevButton.disabled = index === 0;
+                nextButton.disabled = index === flashcardData.length - 1;
+                
+                if (isFlipped) {
+                    cardContainer.classList.remove('is-flipped');
+                    isFlipped = false;
+                }
+            }
+
+            cardContainer.addEventListener('click', () => {
+                cardContainer.classList.toggle('is-flipped');
+                isFlipped = !isFlipped;
+            });
+
+            prevButton.addEventListener('click', () => {
+                if (currentCardIndex > 0) {
+                    currentCardIndex--;
+                    showCard(currentCardIndex);
+                }
+            });
+
+            nextButton.addEventListener('click', () => {
+                if (currentCardIndex < flashcardData.length - 1) {
+                    currentCardIndex++;
+                    showCard(currentCardIndex);
+                }
+            });
+
+            shuffleButton.addEventListener('click', shuffleCards);
+
+            // Inicia o aplicativo embaralhando os cards
+            shuffleCards();
+        });
+    </script>
+</body>
+</html>
+
